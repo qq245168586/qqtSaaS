@@ -1,6 +1,6 @@
 {
   "name": "tmy-tri-manager",
-  "version": "2.1.35",
+  "version": "2.1.36",
   "private": true,
   "type": "module",
   "main": "dist-electron/electron/main.js",

@@ -185,7 +185,6 @@ try {
   await fee.press('Enter');
   await p.getByRole('button', { name: '失败仍保留运费', exact: true }).waitFor();
   assert.equal(tasks[0].delivery_fee, '0.00');
-  await p.getByRole('button', { name: '展开失败仍保留订单详情', exact: true }).click();
   await p.getByRole('button', { name: '失败仍保留配送地址', exact: true }).click();
   const addr = p.getByRole('textbox', { name: '失败仍保留配送地址', exact: true });
   await addr.fill('新测试地址');
@@ -201,7 +200,7 @@ try {
     await p.evaluate(
       () => JSON.parse(localStorage.getItem('retail-sheet-layout') ?? '{}').widths[3],
     ),
-    356,
+    421,
   );
   const aligned = await p.locator('.task-summary-table').evaluate((root) => {
     const heads = [...root.querySelectorAll('thead th')];

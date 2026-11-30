@@ -125,10 +125,10 @@ try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(15000);
   await p.getByRole('menuitem', { name: '零售', exact: true }).click();
-  await p.getByRole('button', { name: '展开抹茶巴斯克订单详情' }).waitFor();
+  await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor();
   const row = p
     .locator('.task-summary-table tbody tr')
-    .filter({ has: p.getByRole('button', { name: '展开抹茶巴斯克订单详情' }) });
+    .filter({ has: p.getByRole('button', { name: '抹茶巴斯克订单名称' }) });
   assert.equal(
     await row
       .locator('.task-status-select i')
@@ -154,7 +154,7 @@ try {
   await panel.locator('.ant-select').nth(1).click();
   await p.locator('.ant-select-dropdown:visible').getByTitle('测试接单甲', { exact: true }).click();
   await panel.getByRole('button', { name: '应用过滤' }).click();
-  await p.getByRole('button', { name: '展开薄荷蛋糕订单详情' }).waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: '薄荷蛋糕订单名称' }).waitFor({ state: 'hidden' });
   assert.match(await p.getByLabel('任务汇总统计').innerText(), /100\.00/);
   await p.getByRole('button', { name: '金额过滤', exact: true }).click();
   const amountPanel = p.getByLabel('金额过滤条件');
@@ -170,17 +170,17 @@ try {
   await amountPanel.getByRole('spinbutton', { name: '金额下限' }).nth(1).fill('100');
   await amountPanel.getByRole('spinbutton', { name: '金额上限' }).nth(1).fill('100');
   await amountPanel.getByRole('button', { name: '应用过滤' }).click();
-  await p.getByRole('button', { name: '展开抹茶巴斯克订单详情' }).waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor({ state: 'hidden' });
   await p.getByRole('button', { name: '重置筛选', exact: true }).click();
-  await p.getByRole('button', { name: '展开抹茶巴斯克订单详情' }).waitFor();
+  await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor();
   await p.getByRole('button', { name: '金蝶录入过滤', exact: true }).click();
   const entryPanel = p.getByLabel('金蝶录入过滤条件');
   await entryPanel.locator('.ant-select').nth(1).click();
   await p.locator('.ant-select-dropdown:visible').getByTitle('未录入', { exact: true }).click();
   await entryPanel.getByRole('button', { name: '应用过滤' }).click();
-  await p.getByRole('button', { name: '展开抹茶巴斯克订单详情' }).waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor({ state: 'hidden' });
   await p.getByRole('button', { name: '重置筛选', exact: true }).click();
-  await p.getByRole('button', { name: '展开抹茶巴斯克订单详情' }).waitFor();
+  await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor();
   await p.getByRole('button', { name: '负责人过滤', exact: true }).click();
   await p.getByLabel('负责人过滤条件').getByRole('button', { name: '清除此列' }).click();
   await p.getByRole('heading', { name: '任务汇总', exact: true }).click();

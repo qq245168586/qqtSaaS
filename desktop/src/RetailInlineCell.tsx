@@ -74,7 +74,10 @@ export function RetailInlineCell({
     }
   };
   return (
-    <div ref={host} className={`retail-inline-cell${error ? ' has-error' : ''}`}>
+    <div
+      ref={host}
+      className={`retail-inline-cell${error ? ' has-error' : ''}${type === 'datetime' && editing ? ' is-editing-datetime' : ''}`}
+    >
       {editing ? (
         type === 'multiline' ? (
           <Input.TextArea

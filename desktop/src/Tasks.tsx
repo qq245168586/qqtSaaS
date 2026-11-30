@@ -7,7 +7,7 @@ import { CachedTaskImage } from './CachedTaskImage';
 import { CompanyField } from './CompanySelect';
 import { matchingBusinessEmployees, employeeAvailableOn } from './assignment';
 import { dispatch, getState, useAppState } from './store';
-import { useEffect, useRef, useState, type ClipboardEvent, type Key } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import {
   Alert,
   Button,
@@ -791,20 +791,31 @@ export function Tasks({
   const [totalAmount, setTotalAmount] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [fullScreen, setFullScreen] = useState(false);
-  const defaultWidths = [64, 100, 145, 340, 126, 150, 126, 86, 118];
+  const defaultWidths = [64, 100, 80, 405, 126, 150, 126, 86, 118];
   const [layout, setLayout] = useState(() => {
     try {
       return z
         .object({
+          version: z.number().optional(),
           zoom: z.number().min(60).max(150),
           widths: z.array(z.number().min(64).max(900)).length(9),
         })
         .parse(JSON.parse(localStorage.getItem('retail-sheet-layout') ?? ''));
     } catch {
-      return { zoom: 100, widths: defaultWidths };
+      return { version: 2, zoom: 100, widths: defaultWidths };
     }
   });
   useEffect(() => {
+    if (layout.version !== 2) {
+      const widths = [...layout.widths];
+      // Migrate only the previous default; preserve individually resized columns.
+      if (widths[2] === 145) {
+        widths[2] = 80;
+        widths[3] = Math.min(900, widths[3] + 65);
+      }
+      setLayout({ ...layout, version: 2, widths });
+      return;
+    }
     try {
       localStorage.setItem('retail-sheet-layout', JSON.stringify(layout));
     } catch {
@@ -965,13 +976,8 @@ export function Tasks({
       setRecognizingId(null);
     }
   };
-  const [expandedTaskIds, setExpandedTaskIds] = useState<Key[]>([]);
   const [expandedFeeIds, setExpandedFeeIds] = useState<string[]>([]);
   const reload = () => setRevision((value) => value + 1);
-  const toggleTaskExpanded = (taskId: string) =>
-    setExpandedTaskIds((current) =>
-      current.includes(taskId) ? current.filter((id) => id !== taskId) : [...current, taskId],
-    );
   useEffect(() => {
     if (!canManage) return;
     void Promise.all(
@@ -1301,7 +1307,10 @@ export function Tasks({
           >
             适应宽度
           </Button>
-          <Button size="small" onClick={() => setLayout({ zoom: 100, widths: defaultWidths })}>
+          <Button
+            size="small"
+            onClick={() => setLayout({ version: 2, zoom: 100, widths: defaultWidths })}
+          >
             重置布局
           </Button>
           <Button size="small" onClick={() => setFullScreen((v) => !v)}>
@@ -1320,68 +1329,6 @@ export function Tasks({
             loading={loading && tasks.length === 0}
             dataSource={tasks}
             pagination={{ current: page, pageSize: 20, total, onChange: setPage }}
-            expandable={{
-              showExpandColumn: false,
-              expandedRowKeys: expandedTaskIds,
-              expandedRowRender: (task) => (
-                <div className="task-expanded-detail">
-                  <div className="task-expanded-content">
-                    <div>
-                      <strong>商品：</strong>
-                      {cell(task, 'product_summary', '商品', 'multiline')}
-                    </div>
-                    {retailFlavor(task) && (
-                      <p>
-                        <strong>口味：</strong>
-                        {retailFlavor(task)}
-                      </p>
-                    )}
-                    <div>
-                      <strong>配送地址：</strong>
-                      {cell(task, 'delivery_address', '配送地址', 'multiline')}
-                    </div>
-                    <strong>订单详情</strong>
-                    {cell(task, 'content', '订单详情', 'multiline')}
-                    <div className="retail-order-note">
-                      <strong>备注：</strong>
-                      {cell(task, 'note', '备注', 'multiline')}
-                    </div>
-                  </div>
-                  <div className="task-expanded-meta">
-                    <span>
-                      公司：
-                      {task.company_name ?? (task.company_code === 'tri' ? '趣趣特' : '天美意')}
-                    </span>
-                    <span>客户：{task.customer_name || '—'}</span>
-                    <span>渠道：{task.order_channel || '—'}</span>
-                    <span>
-                      商品金额：
-                      {task.order_amount == null
-                        ? '待补'
-                        : `¥${Number(task.order_amount).toFixed(2)}`}
-                    </span>
-                    <span>配送费：¥{Number(task.delivery_fee ?? 0).toFixed(2)}</span>
-                    <span>分类：{task.category_name ?? '未分类'}</span>
-                    <span>负责人：{task.assignee_name || '—'}</span>
-                    <span>接单人：{task.order_taker_name || '待补'}</span>
-                  </div>
-                  <TaskImages key={task.id} id={task.id} />
-                  <div className="task-expanded-actions">
-                    {actions(task)}
-                    {canManage && (
-                      <Button
-                        type="link"
-                        loading={recognizingId === task.id}
-                        disabled={!!recognizingId}
-                        onClick={() => void recognizeDetails(task)}
-                      >
-                        AI 补全商品与地址
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ),
-            }}
             columns={(
               [
                 {
@@ -1426,7 +1373,7 @@ export function Tasks({
                 {
                   title: '时间',
                   dataIndex: 'expected_delivery_at',
-                  width: 132,
+                  width: 80,
                   render: (value: string | null, task) =>
                     cell(
                       task,
@@ -1446,25 +1393,83 @@ export function Tasks({
                 {
                   title: '订单',
                   dataIndex: 'title',
-                  render: (_, task) => (
-                    <div className="retail-order-title">
-                      <button
-                        type="button"
-                        className="task-order-toggle"
-                        aria-label={`${expandedTaskIds.includes(task.id) ? '收起' : '展开'}${task.title}订单详情`}
-                        aria-expanded={expandedTaskIds.includes(task.id)}
-                        onClick={() => toggleTaskExpanded(task.id)}
+                  render: (_, task) => {
+                    const textLength = [
+                      task.title,
+                      productLabel(task),
+                      task.content,
+                      task.delivery_address,
+                      task.note,
+                    ].join('').length;
+                    return (
+                      <div
+                        className={`retail-order-document${textLength > 360 ? ' is-dense' : textLength > 180 ? ' is-long' : ''}`}
                       >
-                        <RightOutlined
-                          className={`task-expand-arrow${expandedTaskIds.includes(task.id) ? ' is-expanded' : ''}`}
-                        />
-                      </button>
-                      {cell(task, 'title', '订单名称')}
-                      {!!task.order_channel && (
-                        <span className="secondary">{task.order_channel}</span>
-                      )}
-                    </div>
-                  ),
+                        <div className="retail-order-title">
+                          {cell(task, 'title', '订单名称')}
+                          {!!task.order_channel && (
+                            <span className="secondary">{task.order_channel}</span>
+                          )}
+                        </div>
+                        <div className="retail-order-fields">
+                          <div className="retail-order-field">
+                            <span>商品</span>
+                            {cell(
+                              task,
+                              'product_summary',
+                              '商品',
+                              'multiline',
+                              productLabel(task) || undefined,
+                            )}
+                          </div>
+                          {retailFlavor(task) && (
+                            <div className="retail-order-field">
+                              <span>口味</span>
+                              <div>{retailFlavor(task)}</div>
+                            </div>
+                          )}
+                          <div className="retail-order-field">
+                            <span>地址</span>
+                            {cell(task, 'delivery_address', '配送地址', 'multiline')}
+                          </div>
+                          {!!task.content && task.content.trim() !== productLabel(task) && (
+                            <div className="retail-order-field">
+                              <span>详情</span>
+                              {cell(task, 'content', '订单详情', 'multiline')}
+                            </div>
+                          )}
+                          {!!task.note && (
+                            <div className="retail-order-field">
+                              <span>备注</span>
+                              {cell(task, 'note', '备注', 'multiline')}
+                            </div>
+                          )}
+                        </div>
+                        <div className="retail-order-context">
+                          <span>
+                            {task.company_name ??
+                              (task.company_code === 'tri' ? '趣趣特' : '天美意')}
+                          </span>
+                          {!!task.customer_name && <span>客户：{task.customer_name}</span>}
+                          {!!task.category_name && <span>{task.category_name}</span>}
+                        </div>
+                        <TaskImages key={task.id} id={task.id} />
+                        <div className="retail-order-actions">
+                          {actions(task)}
+                          {canManage && (
+                            <Button
+                              type="link"
+                              loading={recognizingId === task.id}
+                              disabled={!!recognizingId}
+                              onClick={() => void recognizeDetails(task)}
+                            >
+                              AI 补全商品与地址
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  },
                 },
                 {
                   title: (

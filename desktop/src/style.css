@@ -2522,3 +2522,84 @@ body:has(.confluence-page) {
   z-index: 2;
   background: #f5f7f4;
 }
+
+/* Keep the date/time column compact; show the full native date editor only while editing. */
+.retail-inline-cell.is-editing-datetime {
+  width: 220px;
+  z-index: 4;
+}
+.retail-inline-cell.is-editing-datetime .ant-input {
+  background: #fff;
+}
+
+/* Orders read like compact documents: details stay visible without an expand step. */
+.retail-order-document {
+  container-type: inline-size;
+  --order-detail-size: 14px;
+}
+.retail-order-document.is-long {
+  --order-detail-size: 13px;
+}
+.retail-order-document.is-dense {
+  --order-detail-size: 12px;
+}
+.retail-order-document .retail-order-title {
+  align-items: baseline;
+  gap: 8px;
+}
+.retail-order-document .retail-cell-value {
+  white-space: pre-wrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  min-height: 0;
+  line-height: 1.5;
+  padding: 1px 2px;
+}
+.retail-order-document .retail-order-title .retail-cell-value {
+  font-size: clamp(13px, 4cqi, 15px);
+}
+.retail-order-fields {
+  margin-top: 5px;
+  font-size: clamp(12px, 3.5cqi, var(--order-detail-size));
+  line-height: 1.5;
+}
+.retail-order-field {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0;
+}
+.retail-order-field > span:first-child {
+  flex: 0 0 2em;
+  color: #738078;
+}
+.retail-order-field > div {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.retail-order-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 5px;
+  color: #7b867f;
+  font-size: 12px;
+}
+.retail-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+  gap: 0 8px;
+}
+.retail-order-actions .ant-space {
+  flex-wrap: wrap;
+  gap: 0 8px !important;
+}
+.retail-order-actions .ant-btn {
+  padding: 0;
+  height: 24px;
+  font-size: 12px;
+}
