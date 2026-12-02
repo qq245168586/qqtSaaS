@@ -35,19 +35,19 @@ export const orderAmount = z
   .transform((value) => new Decimal(value).toFixed(2));
 export const taskSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().max(200).default(''),
     customer_name: z.string().trim().max(100).nullable().optional(),
     product_summary: z.string().trim().max(500).nullable().optional(),
     delivery_address: z.string().trim().max(500).nullable().optional(),
     order_amount: orderAmount.nullable().optional(),
     delivery_fee: orderAmount.default('0.00'),
-    order_channel: z.string().trim().min(1).max(50).nullable().optional(),
+    order_channel: z.string().trim().max(50).nullable().optional(),
     entry_progress: z.enum(['not_entered', 'entered']).default('not_entered'),
     content: z.string().max(20000).default(''),
     source_text: z.string().max(50000).default(''),
     category_id: id.nullable().default(null),
-    department_id: id,
-    assignee_employee_id: id,
+    department_id: id.nullable().default(null),
+    assignee_employee_id: id.nullable().default(null),
     order_taker_employee_id: id.nullable().default(null),
     status: z.enum(statuses).default('todo'),
     priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),

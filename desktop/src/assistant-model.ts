@@ -57,6 +57,10 @@ export const assistantResponseSchema = z.object({
     )
     .max(50),
 });
+export const retailAssistantResponseSchema = assistantResponseSchema.refine(
+  (response) => response.items.every((item) => item.module === 'retail'),
+  '此入口只接受零售订单，请重新识别',
+);
 export type AssistantDraft = (
   | { module: 'retail'; value: Omit<Task, 'id'> | Task }
   | { module: 'delivery'; value: DeliveryInput }
@@ -82,7 +86,13 @@ export function assistantDrafts(
           ...item,
           key: key(),
           saved: false,
-          value: { ...emptyTask(), ...item.value, status: 'todo' },
+          value: {
+            ...emptyTask(),
+            ...item.value,
+            assignee_employee_id: null,
+            assignee_name: undefined,
+            status: 'todo',
+          },
         }
       : { ...item, key: key(), saved: false },
   );

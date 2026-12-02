@@ -39,9 +39,9 @@ test('单格编辑校验金额、日期、字段白名单和并发冲突，不�
       { expected_delivery_at: null },
     ),
   );
-  assert.throws(() =>
-    cellPatch({ field: 'title', value: ' ', previous: '原名' }, { title: '原名' }),
-  );
+  assert.deepEqual(cellPatch({ field: 'title', value: ' ', previous: '原名' }, { title: '原名' }), {
+    title: '',
+  });
   for (const field of ['company_id', 'status', 'deleted_at', 'id'])
     assert.throws(() => retailCellSchema.parse({ field, value: '2', previous: '1' }));
   assert.throws(() =>

@@ -233,7 +233,7 @@ test('全局解析只读；四类草稿保留缺失字段并过滤模型伪造ID
   assert.equal(items[0].value.delivery_fee, 12);
   assert.equal(items[0].value.product_summary, '蓝莓乳酪');
   assert.equal(items[0].value.delivery_address, '南山科技园');
-  assert.equal(items[0].value.assignee_employee_id, '8');
+  assert.equal(items[0].value.assignee_employee_id, null, '零售不再自动指派员工');
   assert.equal(items[0].value.order_taker_employee_id, '8');
   assert.equal(items[1].value.delivery_date, '');
   assert.equal(items[1].value.customer_address_snapshot, '历史地址');

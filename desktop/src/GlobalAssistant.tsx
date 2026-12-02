@@ -10,6 +10,7 @@ import {
   assistantLabels,
   assistantModules,
   assistantResponseSchema,
+  retailAssistantResponseSchema,
   assistantSummary,
   type AssistantDraft,
   type AssistantModule,
@@ -22,39 +23,61 @@ export function GlobalAssistant({
 }: {
   onCreated: (module: 'retail' | 'delivery' | 'schedule' | 'todo') => void;
 }) {
-  const { assistant } = useAppState();
-  const [open, setOpen] = useState(false),
-    [busy, setBusy] = useState(false),
+  const state = useAppState();
+  const retailOnly = state.assistantEntry === 'retail';
+  const assistantKey = retailOnly ? 'retailAssistant' : 'assistant';
+  const assistant = state[assistantKey];
+  const readAssistant = () => getState()[assistantKey];
+  const open = state.assistantEntry !== null;
+  const setOpen = (value: boolean) =>
+    dispatch({ type: 'assistantEntry', value: value ? 'global' : null });
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState<AssistantFailure | null>(null),
     [editing, setEditing] = useState<string | null>(null);
   const lock = useRef(false);
   const update = (patch: Partial<typeof assistant>) =>
-    dispatch({ type: 'assistant', value: { ...getState().assistant, ...patch } });
+    dispatch({ type: assistantKey, value: { ...readAssistant(), ...patch } });
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (
+        !busy &&
+        !editing &&
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'k'
+      ) {
         event.preventDefault();
         setOpen(true);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [busy, editing]);
+  useEffect(() => {
+    setError(null);
+    setEditing(null);
+  }, [state.assistantEntry]);
   async function parse() {
     if (lock.current || !assistant.text.trim() || isOffline()) return;
     lock.current = true;
     setBusy(true);
     setError(null);
-    const { text, module } = getState().assistant;
+    const { text, module } = readAssistant();
     try {
-      const response = await api('POST', '/ai/assistant/parse', assistantResponseSchema, {
-        text,
-        module,
-        supported_modules: assistantModules.filter((value) => value !== 'auto'),
-      });
+      const response = await api(
+        'POST',
+        '/ai/assistant/parse',
+        retailOnly ? retailAssistantResponseSchema : assistantResponseSchema,
+        {
+          text,
+          module: retailOnly ? 'retail' : module,
+          supported_modules: retailOnly
+            ? ['retail']
+            : assistantModules.filter((value) => value !== 'auto'),
+        },
+      );
       update({
         drafts: [
-          ...getState().assistant.drafts,
+          ...readAssistant().drafts,
           ...assistantDrafts(response, () => crypto.randomUUID()),
         ],
         clarification: response.clarification,
@@ -72,7 +95,7 @@ export function GlobalAssistant({
   }
   const current = assistant.drafts.find((d) => d.key === editing && !d.saved);
   const patchDraft = (key: string, value: AssistantDraft) =>
-    update({ drafts: getState().assistant.drafts.map((d) => (d.key === key ? value : d)) });
+    update({ drafts: readAssistant().drafts.map((d) => (d.key === key ? value : d)) });
   const saved = (draft: AssistantDraft) => {
     patchDraft(draft.key, { ...draft, saved: true });
     setEditing(null);
@@ -82,6 +105,7 @@ export function GlobalAssistant({
     <>
       <Button
         className="global-ai-trigger"
+        disabled={busy || !!editing}
         onClick={() => setOpen(true)}
         title="全局 AI 助手（Ctrl / ⌘ + K）"
       >
@@ -95,8 +119,12 @@ export function GlobalAssistant({
             <div className="assistant-title">
               <span>✦</span>
               <div>
-                <strong>AI 工作助手</strong>
-                <small>零售订单 · 送货单 · 员工排班 · 待办事项</small>
+                <strong>{retailOnly ? '零售 AI 录入' : 'AI 工作助手'}</strong>
+                <small>
+                  {retailOnly
+                    ? '语音说订单，或粘贴微信文字 · 仅识别零售订单'
+                    : '零售订单 · 送货单 · 员工排班 · 待办事项'}
+                </small>
               </div>
             </div>
           }
@@ -109,27 +137,31 @@ export function GlobalAssistant({
           <div className="assistant-compose">
             <div className="assistant-compose-heading">
               <strong>把需要录入的内容告诉我</strong>
-              <Select
-                aria-label="AI识别模块"
-                disabled={busy}
-                value={assistant.module}
-                options={assistantModules.map((value) => ({
-                  value,
-                  label: assistantLabels[value],
-                }))}
-                onChange={(module: AssistantModule) => update({ module })}
-              />
+              {retailOnly ? (
+                <span className="secondary">零售订单</span>
+              ) : (
+                <Select
+                  aria-label="AI识别模块"
+                  disabled={busy}
+                  value={assistant.module}
+                  options={assistantModules.map((value) => ({
+                    value,
+                    label: assistantLabels[value],
+                  }))}
+                  onChange={(module: AssistantModule) => update({ module })}
+                />
+              )}
             </div>
             {open && (
               <VoiceInput
                 disabled={busy}
                 onText={(text) =>
-                  update({ text: [getState().assistant.text, text].filter(Boolean).join('\n') })
+                  update({ text: [readAssistant().text, text].filter(Boolean).join('\n') })
                 }
               />
             )}
             <Input.TextArea
-              aria-label="全局AI输入"
+              aria-label={retailOnly ? '零售AI输入' : '全局AI输入'}
               value={assistant.text}
               disabled={busy}
               maxLength={30000}
@@ -239,7 +271,7 @@ export function GlobalAssistant({
                       disabled={busy}
                       onClick={() =>
                         update({
-                          drafts: getState().assistant.drafts.filter((d) => d.key !== draft.key),
+                          drafts: readAssistant().drafts.filter((d) => d.key !== draft.key),
                         })
                       }
                     >
@@ -256,11 +288,10 @@ export function GlobalAssistant({
         <TaskForm
           key={current.key}
           initial={current.value}
-          requireExpectedDelivery
           onCancel={() => setEditing(null)}
           onPersisted={(task) => patchDraft(current.key, { ...current, value: task })}
           onSaved={() => {
-            const latest = getState().assistant.drafts.find((d) => d.key === current.key);
+            const latest = readAssistant().drafts.find((d) => d.key === current.key);
             if (latest) saved(latest);
           }}
         />

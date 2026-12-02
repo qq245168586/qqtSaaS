@@ -2503,7 +2503,7 @@ body:has(.confluence-page) {
 }
 
 .retail-cell-placeholder {
-  color: #8b958f;
+  color: #7b8981;
   font-weight: 400;
 }
 .retail-order-title > .secondary {
@@ -2602,4 +2602,63 @@ body:has(.confluence-page) {
   padding: 0;
   height: 24px;
   font-size: 12px;
+}
+
+.retail-create-actions {
+  display: inline-flex;
+  align-items: center;
+  background: #2c614f;
+}
+.retail-create-actions .ant-btn {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 20px;
+}
+.retail-create-actions > span {
+  width: 1px;
+  height: 16px;
+  background: #ffffff66;
+}
+.retail-sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.retail-sort-header > span {
+  color: #a5ada8;
+  font-size: 11px;
+}
+.retail-sort-header > .is-active {
+  color: #225a46;
+}
+.retail-sort-header:hover,
+.retail-sort-header:focus-visible {
+  color: #225a46;
+}
+
+/* Make empty worksheet cells discoverable without boxed form controls. */
+.retail-cell-value.is-empty {
+  border-bottom-color: #abbab1;
+}
+.retail-empty-select.ant-select .ant-select-selector {
+  border-bottom: 1px solid #abbab1 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.retail-empty-select.ant-select .ant-select-selection-placeholder {
+  color: #7b8981;
+}
+.retail-cell-value.is-empty:hover,
+.retail-cell-value.is-empty:focus-visible,
+.retail-empty-select.ant-select-focused .ant-select-selector {
+  border-bottom-color: #407761 !important;
 }

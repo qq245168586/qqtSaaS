@@ -33,7 +33,6 @@ import {
   mergeOrderLineItems,
 } from './ai-draft';
 import { normalizeAiExpectedDelivery } from './ai-time';
-import { suggestAssignee } from './assignee-learning';
 import {
   aiConfigInput,
   aiConfigView,
@@ -524,33 +523,9 @@ export class AiController {
         const recovered = explicitRetailDetails(item.source_excerpt);
         item.value.delivery_address ||= recovered.delivery_address;
         item.value.product_summary ||= recovered.product_summary;
-        const { category_name, department_name, employee_name, order_taker_name, ...value } =
-          item.value;
+        const { category_name, department_name, order_taker_name, ...value } = item.value;
         const date = normalizeAiExpectedDelivery(source, value.expected_delivery_at, currentTime);
         const departmentId = matchDepartmentCatalog(departments, department_name, source);
-        const explicitEmployee = !!employee_name.trim() && source.includes(employee_name.trim());
-        const named = explicitEmployee
-          ? matchAssistantEmployee(
-              employees,
-              employee_name,
-              date?.slice(0, 10) ?? currentTime.slice(0, 10),
-            )
-          : null;
-        const employee = employees.find((e) => String(e.id) === named);
-        const finalDepartment = employee ? String(employee.department_id) : departmentId;
-        const assignee = explicitEmployee
-          ? named
-          : finalDepartment
-            ? (
-                await suggestAssignee(
-                  req.user,
-                  finalDepartment,
-                  source,
-                  db.manager,
-                  date?.slice(0, 10) ?? currentTime.slice(0, 10),
-                )
-              ).employee_id
-            : null;
         const orderTaker =
           order_taker_name.trim() && source.includes(order_taker_name.trim())
             ? matchAssistantEmployee(
@@ -559,10 +534,6 @@ export class AiController {
                 date?.slice(0, 10) ?? currentTime.slice(0, 10),
               )
             : null;
-        if (!date) warnings.push('原文缺少交付日期，填写后才能创建');
-        if (!assignee) warnings.push('请核对部门并选择执行人');
-        if (!value.product_summary.trim()) warnings.push('请填写订单中的实际商品名称');
-        if (!orderTaker) warnings.push('请选择接单人');
         const channels = await orderChannels(req.user);
         items.push({
           module: 'retail',
@@ -576,8 +547,8 @@ export class AiController {
             order_channel: value.order_channel || channels.default_channel,
             delivery_fee: value.delivery_fee ?? 0,
             category_id: matchCategoryCatalog(categories, category_name, company, source),
-            department_id: finalDepartment,
-            assignee_employee_id: assignee,
+            department_id: departmentId,
+            assignee_employee_id: null,
             order_taker_employee_id: orderTaker,
             expected_delivery_at: date,
           },
@@ -685,21 +656,7 @@ export class AiController {
             source_text: text,
             category_id: categoryId,
             department_id: departmentId,
-            assignee_employee_id: departmentId
-              ? (
-                  await suggestAssignee(
-                    req.user,
-                    departmentId,
-                    details,
-                    db.manager,
-                    normalizeAiExpectedDelivery(
-                      details,
-                      fields.expected_delivery_at,
-                      currentTime,
-                    )?.slice(0, 10) ?? currentTime.slice(0, 10),
-                  )
-                ).employee_id
-              : null,
+            assignee_employee_id: null,
           };
         }),
       ),

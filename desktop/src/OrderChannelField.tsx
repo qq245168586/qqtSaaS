@@ -35,14 +35,12 @@ export function OrderChannelField({
       label="下单渠道"
       rules={[
         {
-          required: !existing,
-          whitespace: true,
           max: 50,
           message: '请选择或输入下单渠道（最多50字）',
         },
       ]}
       extra={error || undefined}
-      normalize={(value: string) => value.trim() || null}
+      normalize={(value: string) => value.trim()}
     >
       <AutoComplete
         aria-label="下单渠道"

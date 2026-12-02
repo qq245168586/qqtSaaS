@@ -67,7 +67,6 @@ export function TaskForm({
   onCancel,
   onPersisted,
   onDraft,
-  requireExpectedDelivery = false,
   inline = false,
 }: {
   inline?: boolean;
@@ -76,7 +75,6 @@ export function TaskForm({
   initial: Task | TaskInput;
   onSaved: () => void;
   onCancel: () => void;
-  requireExpectedDelivery?: boolean;
 }) {
   const [form] = Form.useForm<TaskInput>();
   const publicAccess = useAppState().session?.user.public_access;
@@ -86,7 +84,6 @@ export function TaskForm({
   const [busy, setBusy] = useState(false);
   const [companyMatch, setCompanyMatch] = useState(initial.company_match);
   const companyChosen = useRef(!!initial.company_code);
-  const assigneeChosen = useRef('id' in initial || !!initial.assignee_employee_id);
   const titleText = Form.useWatch('title', form);
   const productText = Form.useWatch('product_summary', form);
   const contentText = Form.useWatch('content', form);
@@ -138,7 +135,6 @@ export function TaskForm({
     ('id' in initial ? initial.created_at : null) ||
     new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' })
   ).slice(0, 10);
-  const department = Form.useWatch('department_id', form);
   const company = Form.useWatch('company_code', form) ?? initial.company_code ?? 'tmy';
   const processing = useRef(0);
   const savingLock = useRef(false);
@@ -163,82 +159,16 @@ export function TaskForm({
     key === 'departments'
       ? (catalog[key] ?? [])
       : (catalog[key] ?? []).filter((item) => !publicAccess || item.company_code === company);
-  const assignmentEmployees = matchingBusinessEmployees(
-    catalog.departments ?? [],
-    catalog.employees ?? [],
-    department,
-    documentDate,
-  );
   const orderTakerEmployees = (catalog.employees ?? []).filter((employee) =>
     employeeAvailableOn(employee, documentDate),
   );
   useEffect(() => {
-    const selected = catalog.employees?.find(
-      (e) => e.id === form.getFieldValue('assignee_employee_id'),
-    );
-    if (selected && !employeeAvailableOn(selected, documentDate)) {
-      form.setFieldValue('assignee_employee_id', null);
-      assigneeChosen.current = false;
-    }
     const selectedOrderTaker = catalog.employees?.find(
       (e) => e.id === form.getFieldValue('order_taker_employee_id'),
     );
     if (selectedOrderTaker && !employeeAvailableOn(selectedOrderTaker, documentDate))
       form.setFieldValue('order_taker_employee_id', null);
   }, [documentDate, catalog.employees, form]);
-  const [assigneeHint, setAssigneeHint] = useState('');
-  useEffect(() => {
-    if (
-      !department ||
-      assigneeChosen.current ||
-      !(catalog.employees?.length && catalog.departments?.length)
-    )
-      return;
-    const values = form.getFieldsValue();
-    const text = [values.title, values.product_summary, values.content, values.source_text]
-      .filter(Boolean)
-      .join(' ');
-    const expectedDepartment = department;
-    const timer = window.setTimeout(() => {
-      void api(
-        'POST',
-        '/assignee-suggestions',
-        z.object({
-          employee_id: z.string().nullable(),
-          reason: z.string(),
-          source: z.enum(['history', 'business', 'manual']),
-          sample_count: z.number(),
-        }),
-        { department_id: expectedDepartment, text, document_date: documentDate },
-      )
-        .then((result) => {
-          if (assigneeChosen.current || form.getFieldValue('department_id') !== expectedDepartment)
-            return;
-          setAssigneeHint(result.reason);
-          if (
-            result.employee_id &&
-            matchingBusinessEmployees(
-              catalog.departments ?? [],
-              catalog.employees ?? [],
-              expectedDepartment,
-              documentDate,
-            ).some((employee) => employee.id === result.employee_id)
-          )
-            form.setFieldValue('assignee_employee_id', result.employee_id);
-        })
-        .catch((error) => message.error(errorText(error)));
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [
-    department,
-    company,
-    documentDate,
-    titleText,
-    productText,
-    contentText,
-    catalog.employees,
-    catalog.departments,
-  ]);
   const historicalOptions = (
     items: Resource[],
     field: 'category_id' | 'department_id' | 'assignee_employee_id' | 'order_taker_employee_id',
@@ -326,6 +256,10 @@ export function TaskForm({
       const payload = {
         ...emptyTask(),
         ...value,
+        assignee_employee_id: null,
+        department_id: value.department_id || null,
+        order_taker_employee_id: value.order_taker_employee_id || null,
+        delivery_fee: value.delivery_fee ?? '0.00',
         expected_delivery_at: value.expected_delivery_at?.replace('T', ' ') || null,
       };
       if (draftOnly && onDraft) {
@@ -427,12 +361,6 @@ export function TaskForm({
               companyChosen.current = true;
               form.setFieldValue('category_id', null);
             }
-            if ('department_id' in changed) {
-              assigneeChosen.current = false;
-              setAssigneeHint('');
-              form.setFieldValue('assignee_employee_id', null);
-            }
-            if ('assignee_employee_id' in changed) assigneeChosen.current = true;
           }}
           initialValues={{
             ...initial,
@@ -459,11 +387,7 @@ export function TaskForm({
             <Form.Item name="customer_name" label="客户名称" rules={[{ max: 100 }]}>
               <Input placeholder="填写客户名称，便于收入汇总筛选" maxLength={100} />
             </Form.Item>
-            <Form.Item
-              name="product_summary"
-              label="商品"
-              rules={[{ required: true, message: '请填写实际商品名称' }, { max: 500 }]}
-            >
+            <Form.Item name="product_summary" label="商品" rules={[{ max: 500 }]}>
               <Input placeholder="例如：蓝莓乳酪、伯爵蛋糕" maxLength={500} />
             </Form.Item>
             <Form.Item name="delivery_address" label="配送地址" rules={[{ max: 500 }]}>
@@ -507,7 +431,7 @@ export function TaskForm({
               />
             </Form.Item>
           </div>
-          <Form.Item name="title" label="任务标题" rules={[{ required: true, max: 200 }]}>
+          <Form.Item name="title" label="任务标题" rules={[{ max: 200 }]}>
             <Input />
           </Form.Item>
           <Form.Item name="content" label="订单内容">
@@ -524,8 +448,9 @@ export function TaskForm({
                 )}
               />
             </Form.Item>
-            <Form.Item name="department_id" label="部门" rules={[{ required: true }]}>
+            <Form.Item name="department_id" label="部门">
               <Select
+                allowClear
                 options={historicalOptions(
                   companyCatalog('departments'),
                   'department_id',
@@ -533,26 +458,9 @@ export function TaskForm({
                 )}
               />
             </Form.Item>
-            <Form.Item
-              name="assignee_employee_id"
-              label="负责人"
-              rules={[{ required: true }]}
-              extra={assigneeHint || undefined}
-            >
+            <Form.Item name="order_taker_employee_id" label="接单人">
               <Select
-                options={historicalOptions(
-                  assignmentEmployees,
-                  'assignee_employee_id',
-                  'assignee_name',
-                )}
-              />
-            </Form.Item>
-            <Form.Item
-              name="order_taker_employee_id"
-              label="接单人"
-              rules={[{ required: true, message: '请选择接单人' }]}
-            >
-              <Select
+                allowClear
                 showSearch
                 optionFilterProp="label"
                 placeholder="选择本订单的接单员工"
@@ -563,15 +471,7 @@ export function TaskForm({
                 )}
               />
             </Form.Item>
-            <Form.Item
-              name="expected_delivery_at"
-              label="预计交付（精确到分钟）"
-              rules={
-                requireExpectedDelivery
-                  ? [{ required: true, message: 'AI任务必须填写预计交付日期和时间' }]
-                  : undefined
-              }
-            >
+            <Form.Item name="expected_delivery_at" label="预计交付（精确到分钟）">
               <Input type="datetime-local" />
             </Form.Item>
             <Form.Item name="status" label="状态">
@@ -757,7 +657,9 @@ export function Tasks({
   const setPage = (page: number) => dispatch({ type: 'page', page });
   const setFilter = (update: (current: Record<string, string>) => Record<string, string>) =>
     dispatch({ type: 'filters', filters: update(getState().taskFilters) });
-  const columnRules = readRetailFilters(filter.column_filters);
+  const columnRules = readRetailFilters(filter.column_filters).filter(
+    (rule) => rule.field !== 'assignee_employee_id',
+  );
   const applyColumnRules = (rules: RetailFilterRule[]) => {
     setPage(1);
     setFilter((current) => ({
@@ -788,32 +690,62 @@ export function Tasks({
   const loading = state.taskLoading;
   const setLoading = (loading: boolean) => dispatch({ type: 'loading', loading });
   const [revision, setRevision] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const createLock = useRef(false);
+  const [newRowId, setNewRowId] = useState<string | null>(null);
+  const createRow = async () => {
+    if (createLock.current) return;
+    createLock.current = true;
+    setCreating(true);
+    try {
+      const task = await api('POST', '/tasks', taskSchema, emptyTask());
+      setNewRowId(task.id);
+      setPage(1);
+      // Empty new rows must remain visible even when the previous view had filters.
+      setFilter(() => ({
+        month:
+          task.created_at?.slice(0, 7) ||
+          new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 7),
+        sort_by: 'created_at',
+        sort_order: 'desc',
+      }));
+      setRevision((value) => value + 1);
+      setCellStatus('已新增订单，已切换到创建月份并清除筛选，可直接逐项填写');
+    } catch (error) {
+      void message.error(`新建失败：${errorText(error)}`);
+    } finally {
+      createLock.current = false;
+      setCreating(false);
+    }
+  };
   const [totalAmount, setTotalAmount] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [fullScreen, setFullScreen] = useState(false);
-  const defaultWidths = [64, 100, 80, 405, 126, 150, 126, 86, 118];
+  const defaultWidths = [64, 100, 80, 80, 405, 126, 150, 86, 118];
   const [layout, setLayout] = useState(() => {
     try {
       return z
         .object({
           version: z.number().optional(),
           zoom: z.number().min(60).max(150),
-          widths: z.array(z.number().min(64).max(900)).length(9),
+          widths: z.array(z.number().min(64).max(900)).min(9).max(10),
         })
         .parse(JSON.parse(localStorage.getItem('retail-sheet-layout') ?? ''));
     } catch {
-      return { version: 2, zoom: 100, widths: defaultWidths };
+      return { version: 4, zoom: 100, widths: defaultWidths };
     }
   });
   useEffect(() => {
-    if (layout.version !== 2) {
+    if (layout.version !== 4 || layout.widths.length !== 9) {
       const widths = [...layout.widths];
       // Migrate only the previous default; preserve individually resized columns.
       if (widths[2] === 145) {
         widths[2] = 80;
         widths[3] = Math.min(900, widths[3] + 65);
       }
-      setLayout({ ...layout, version: 2, widths });
+      if (widths.length === 9 && (layout.version ?? 1) < 3) widths.splice(3, 0, 80);
+      if (widths.length === 10) widths.splice(7, 1);
+      setLayout({ ...layout, version: 4, widths });
       return;
     }
     try {
@@ -866,7 +798,6 @@ export function Tasks({
       ].includes(field)
         ? null
         : text;
-    if (field === 'title' && !text.trim()) throw new Error('订单名称不能为空');
     if (
       ['order_amount', 'delivery_fee'].includes(field) &&
       value !== null &&
@@ -925,9 +856,14 @@ export function Tasks({
     <RetailInlineCell
       value={String(task[field] ?? '')}
       label={`${task.title}${label}`}
+      placeholder={
+        type === 'datetime' ? '选择时间' : field === 'order_amount' ? '输入金额' : `输入${label}`
+      }
       type={type}
-      display={display}
+      display={display ?? (task[field] ? undefined : '')}
       disabled={!canManage}
+      activate={field === 'title' && task.id === newRowId}
+      onActivated={() => setNewRowId(null)}
       onSave={(value, previous) => saveCell(task, field, value, previous)}
     />
   );
@@ -935,7 +871,7 @@ export function Tasks({
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [takerUpdatingId, setTakerUpdatingId] = useState<string | null>(null);
   const [recognizingId, setRecognizingId] = useState<string | null>(null);
-  const setOrderTaker = async (task: Task, employeeId: string) => {
+  const setOrderTaker = async (task: Task, employeeId: string | null) => {
     setTakerUpdatingId(task.id);
     try {
       await api('PATCH', `/tasks/${task.id}/order-taker`, taskSchema, {
@@ -988,8 +924,34 @@ export function Tasks({
       .then((entries) => setCatalog(Object.fromEntries(entries)))
       .catch((e) => message.error(errorText(e)));
   }, []);
+  const sortBy = filter.sort_by || 'sequence';
+  const sortOrder = filter.sort_order === 'desc' ? 'desc' : 'asc';
+  const sortHeader = (field: string, label: string) => (
+    <button
+      className="retail-sort-header"
+      type="button"
+      aria-label={`${label}排序，${sortBy === field ? (sortOrder === 'asc' ? '当前正序' : '当前倒序') : '未排序'}`}
+      onClick={() => {
+        setPage(1);
+        setFilter((current) => ({
+          ...current,
+          sort_by: field,
+          sort_order: sortBy === field && sortOrder === 'asc' ? 'desc' : 'asc',
+        }));
+      }}
+    >
+      {label}
+      <span aria-hidden="true" className={sortBy === field ? 'is-active' : ''}>
+        {sortBy === field ? (sortOrder === 'asc' ? '↑' : '↓') : '↕'}
+      </span>
+    </button>
+  );
   const query = new URLSearchParams({
     ...filter,
+    assignee_employee_id: '',
+    column_filters: columnRules.length ? JSON.stringify(columnRules) : '',
+    sort_by: sortBy,
+    sort_order: sortOrder,
     status: '',
     page: String(page),
     page_size: '20',
@@ -1170,9 +1132,24 @@ export function Tasks({
             导出 Excel
           </Button>
           {canManage && (
-            <Button type="primary" onClick={() => setEditing(emptyTask())}>
-              手动新建
-            </Button>
+            <div className="retail-create-actions" role="group" aria-label="新建零售订单">
+              <Button
+                type="primary"
+                aria-label="手动新建"
+                loading={creating}
+                disabled={creating}
+                onClick={() => void createRow()}
+              >
+                手动新建
+              </Button>
+              <span aria-hidden="true" />
+              <Button
+                type="primary"
+                onClick={() => dispatch({ type: 'assistantEntry', value: 'retail' })}
+              >
+                AI 录入
+              </Button>
+            </div>
           )}
         </Space>
       </div>
@@ -1199,7 +1176,6 @@ export function Tasks({
         {[
           ['categories', 'category_id', '全部分类'],
           ['departments', 'department_id', '全部部门'],
-          ['employees', 'assignee_employee_id', '全部负责人'],
         ].map(([key, field, label]) => (
           <Select
             key={key}
@@ -1309,7 +1285,7 @@ export function Tasks({
           </Button>
           <Button
             size="small"
-            onClick={() => setLayout({ version: 2, zoom: 100, widths: defaultWidths })}
+            onClick={() => setLayout({ version: 4, zoom: 100, widths: defaultWidths })}
           >
             重置布局
           </Button>
@@ -1332,13 +1308,16 @@ export function Tasks({
             columns={(
               [
                 {
-                  title: '序号',
+                  title: sortHeader('sequence', '序号'),
                   width: 58,
                   align: 'center',
-                  render: (_value, _task, index) => (page - 1) * 20 + index + 1,
+                  render: (_value, _task, index) =>
+                    sortBy === 'sequence' && sortOrder === 'desc'
+                      ? total - ((page - 1) * 20 + index)
+                      : (page - 1) * 20 + index + 1,
                 },
                 {
-                  title: '状态',
+                  title: sortHeader('status', '状态'),
                   dataIndex: 'status',
                   width: 92,
                   render: (value: Task['status'], task) => (
@@ -1371,7 +1350,7 @@ export function Tasks({
                   ),
                 },
                 {
-                  title: '时间',
+                  title: sortHeader('expected_delivery_at', '交付时间'),
                   dataIndex: 'expected_delivery_at',
                   width: 80,
                   render: (value: string | null, task) =>
@@ -1386,8 +1365,21 @@ export function Tasks({
                           <span>{value.slice(11, 16)}</span>
                         </span>
                       ) : (
-                        '待补充'
+                        ''
                       ),
+                    ),
+                },
+                {
+                  title: sortHeader('created_at', '创建时间'),
+                  dataIndex: 'created_at',
+                  render: (value: string | null) =>
+                    value ? (
+                      <span className="task-delivery-time" title={value}>
+                        <span>{value.slice(5, 10)}</span>
+                        <span>{value.slice(11, 16)}</span>
+                      </span>
+                    ) : (
+                      '—'
                     ),
                 },
                 {
@@ -1432,18 +1424,16 @@ export function Tasks({
                             <span>地址</span>
                             {cell(task, 'delivery_address', '配送地址', 'multiline')}
                           </div>
-                          {!!task.content && task.content.trim() !== productLabel(task) && (
+                          {(!task.content || task.content.trim() !== productLabel(task)) && (
                             <div className="retail-order-field">
                               <span>详情</span>
                               {cell(task, 'content', '订单详情', 'multiline')}
                             </div>
                           )}
-                          {!!task.note && (
-                            <div className="retail-order-field">
-                              <span>备注</span>
-                              {cell(task, 'note', '备注', 'multiline')}
-                            </div>
-                          )}
+                          <div className="retail-order-field">
+                            <span>备注</span>
+                            {cell(task, 'note', '备注', 'multiline')}
+                          </div>
                         </div>
                         <div className="retail-order-context">
                           <span>
@@ -1489,7 +1479,9 @@ export function Tasks({
                         variant="borderless"
                         size="small"
                         style={{ width: '100%' }}
+                        allowClear
                         placeholder="选择接单人"
+                        className={task.order_taker_employee_id ? undefined : 'retail-empty-select'}
                         value={task.order_taker_employee_id || undefined}
                         loading={takerUpdatingId === task.id}
                         disabled={takerUpdatingId === task.id}
@@ -1509,10 +1501,10 @@ export function Tasks({
                               ),
                           ),
                         )}
-                        onChange={(value) => void setOrderTaker(task, value)}
+                        onChange={(value) => void setOrderTaker(task, value ?? null)}
                       />
                     ) : (
-                      task.order_taker_name || '接单人待补'
+                      task.order_taker_name || ''
                     ),
                 },
                 {
@@ -1533,7 +1525,7 @@ export function Tasks({
                         'order_amount',
                         '订单金额',
                         'money',
-                        value == null ? '待补' : `¥${Number(value).toFixed(2)}`,
+                        value == null ? '' : `¥${Number(value).toFixed(2)}`,
                       )}
                       <button
                         type="button"
@@ -1568,55 +1560,6 @@ export function Tasks({
                       )}
                     </div>
                   ),
-                },
-                {
-                  title: (
-                    <RetailColumnFilter
-                      field="assignee_employee_id"
-                      title="负责人"
-                      rules={columnRules}
-                      choices={options(catalog.employees ?? [])}
-                      onApply={applyColumnRules}
-                    />
-                  ),
-                  dataIndex: 'assignee_name',
-                  width: 92,
-                  render: (value, task) =>
-                    canManage ? (
-                      <select
-                        data-retail-cell
-                        className="retail-plain-select"
-                        aria-label={`${task.title}负责人`}
-                        value={task.assignee_employee_id ?? ''}
-                        onChange={(e) =>
-                          void saveCell(task, 'assignee_employee_id', e.target.value).catch((e) =>
-                            message.error(errorText(e)),
-                          )
-                        }
-                      >
-                        <option value="">未分配</option>
-                        {(catalog.employees ?? [])
-                          .filter(
-                            (employee) =>
-                              employee.id === task.assignee_employee_id ||
-                              employeeAvailableOn(
-                                employee,
-                                (
-                                  task.expected_delivery_at ||
-                                  task.created_at ||
-                                  new Date().toLocaleDateString('sv-SE')
-                                ).slice(0, 10),
-                              ),
-                          )
-                          .map((employee) => (
-                            <option key={employee.id} value={employee.id}>
-                              {employee.name}
-                            </option>
-                          ))}
-                      </select>
-                    ) : (
-                      value || '—'
-                    ),
                 },
                 {
                   title: '优先级',
@@ -1700,23 +1643,20 @@ export function Tasks({
       {details && (
         <Modal open title="任务详情" footer={null} onCancel={() => setDetails(null)}>
           <h3>{details.title}</h3>
-          <p>商品：{productLabel(details) || '待补充'}</p>
+          <p>商品：{productLabel(details) || ''}</p>
           {retailFlavor(details) && <p>口味：{retailFlavor(details)}</p>}
-          <p>配送地址：{details.delivery_address || '待补充'}</p>
+          <p>配送地址：{details.delivery_address || ''}</p>
           <p>订单详情：{details.content || '—'}</p>
           <p>
             商品金额：
-            {details.order_amount == null
-              ? '待补'
-              : `¥${Number(details.order_amount).toFixed(2)}`}{' '}
-            / 配送费：¥
+            {details.order_amount == null ? '' : `¥${Number(details.order_amount).toFixed(2)}`} /
+            配送费：¥
             {Number(details.delivery_fee ?? 0).toFixed(2)}
           </p>
-          <p>负责人：{details.assignee_name}</p>
-          <p>接单人：{details.order_taker_name || '待补'}</p>
+          <p>接单人：{details.order_taker_name || ''}</p>
           <p>
             分类：{details.category_name ?? '未分类'} / 预计交付：
-            {details.expected_delivery_at ?? '待补充'}
+            {details.expected_delivery_at ?? ''}
           </p>
           <p>备注：{details.note}</p>
           <TaskImages id={details.id} />

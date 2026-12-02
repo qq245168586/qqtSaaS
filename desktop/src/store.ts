@@ -24,6 +24,8 @@ function loadDeliveryListWidth(): number {
 }
 export interface AppState {
   assistant: AssistantState;
+  retailAssistant: AssistantState;
+  assistantEntry: 'global' | 'retail' | null;
   deliveryListWidth: number;
   deliveryReportFilters: ReportFilters;
   deliveryReportSnapshot: ReportSnapshot | null;
@@ -52,6 +54,8 @@ export interface AppState {
 }
 export type Action =
   | { type: 'assistant'; value: AssistantState }
+  | { type: 'retailAssistant'; value: AssistantState }
+  | { type: 'assistantEntry'; value: AppState['assistantEntry'] }
   | { type: 'deliveryListWidth'; percent: number; remember?: boolean }
   | { type: 'deliveryReportFilters'; filters: ReportFilters }
   | { type: 'deliveryReportSnapshot'; snapshot: ReportSnapshot | null }
@@ -74,6 +78,8 @@ export type Action =
 export function initialState(): AppState {
   return {
     assistant: emptyAssistant(),
+    retailAssistant: { ...emptyAssistant(), module: 'retail' },
+    assistantEntry: null,
     deliveryListWidth: loadDeliveryListWidth(),
     deliveryReportFilters: defaultReportFilters(),
     deliveryReportSnapshot: null,
@@ -105,6 +111,10 @@ export function initialState(): AppState {
 }
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case 'assistantEntry':
+      return { ...state, assistantEntry: action.value };
+    case 'retailAssistant':
+      return { ...state, retailAssistant: action.value };
     case 'assistant':
       return { ...state, assistant: action.value };
     case 'deliveryListWidth':

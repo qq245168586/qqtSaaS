@@ -181,8 +181,7 @@ try {
   await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor({ state: 'hidden' });
   await p.getByRole('button', { name: '重置筛选', exact: true }).click();
   await p.getByRole('button', { name: '抹茶巴斯克订单名称' }).waitFor();
-  await p.getByRole('button', { name: '负责人过滤', exact: true }).click();
-  await p.getByLabel('负责人过滤条件').getByRole('button', { name: '清除此列' }).click();
+  assert.equal(await p.getByRole('button', { name: '负责人过滤', exact: true }).count(), 0);
   await p.getByRole('heading', { name: '任务汇总', exact: true }).click();
   await p.screenshot({ path: '/tmp/qqt-retail-filters.png' });
   assert.equal(writes, 1, '过滤不能修改订单');

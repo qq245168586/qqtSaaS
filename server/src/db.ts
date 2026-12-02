@@ -23,6 +23,7 @@ import { RetailOrderDetails1793390400000 } from './migrations/retail-order-detai
 import { WikiDirectories1794570000000 } from './migrations/wiki-directories';
 import { Todos1794528000000 } from './migrations/todos';
 import { TodoRecurrence1794700800000 } from './migrations/todo-recurrence';
+import { PartialRetailOrders1796227200000 } from './migrations/partial-retail-orders';
 export type Row = Record<string, unknown>;
 const writableColumns = new Map<string, Set<string>>();
 for (const match of readFileSync(join(__dirname, 'migrations/schema.sql'), 'utf8').matchAll(
@@ -72,6 +73,7 @@ export const db = new DataSource({
     Todos1794528000000,
     WikiDirectories1794570000000,
     TodoRecurrence1794700800000,
+    PartialRetailOrders1796227200000,
   ],
   extra: { connectionLimit: 10 },
 });

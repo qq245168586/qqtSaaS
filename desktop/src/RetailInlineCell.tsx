@@ -1,19 +1,25 @@
-import { useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Input } from 'antd';
 import { errorText } from './api';
 export function RetailInlineCell({
   value,
   label,
   display,
+  placeholder = '点击填写',
   type = 'text',
   disabled,
+  activate = false,
+  onActivated,
   onSave,
 }: {
   value: string;
   label: string;
   display?: ReactNode;
+  placeholder?: string;
   type?: 'text' | 'money' | 'datetime' | 'multiline';
   disabled?: boolean;
+  activate?: boolean;
+  onActivated?: () => void;
   onSave: (value: string, previous: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false),
@@ -24,6 +30,8 @@ export function RetailInlineCell({
     cancelled = useRef(false),
     host = useRef<HTMLDivElement>(null);
   const original = useRef(value);
+  const shown = display ?? value;
+  const showHint = !disabled && (shown == null || (typeof shown === 'string' && !shown.trim()));
   const begin = (initial = value) => {
     if (disabled) return;
     cancelled.current = false;
@@ -32,6 +40,12 @@ export function RetailInlineCell({
     setError('');
     setEditing(true);
   };
+  useEffect(() => {
+    if (!activate || disabled) return;
+    begin();
+    host.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    onActivated?.();
+  }, [activate, disabled]);
   const save = async (direction = 0) => {
     if (lock.current || cancelled.current) return;
     const cells = Array.from(
@@ -83,6 +97,7 @@ export function RetailInlineCell({
           <Input.TextArea
             data-retail-cell
             aria-label={label}
+            placeholder={placeholder}
             autoFocus
             autoSize={{ minRows: 2, maxRows: 8 }}
             value={draft}
@@ -95,6 +110,7 @@ export function RetailInlineCell({
           <Input
             data-retail-cell
             aria-label={label}
+            placeholder={placeholder}
             autoFocus
             variant="borderless"
             type={type === 'datetime' ? 'datetime-local' : 'text'}
@@ -111,7 +127,7 @@ export function RetailInlineCell({
         <button
           data-retail-cell
           type="button"
-          className="retail-cell-value"
+          className={`retail-cell-value${showHint ? ' is-empty' : ''}`}
           aria-label={label}
           disabled={disabled}
           onClick={() => begin()}
@@ -122,7 +138,7 @@ export function RetailInlineCell({
             }
           }}
         >
-          {display ?? (value || <span className="retail-cell-placeholder">点击填写</span>)}
+          {showHint ? <span className="retail-cell-placeholder">{placeholder}</span> : shown}
         </button>
       )}
       {busy && <small>保存中…</small>}

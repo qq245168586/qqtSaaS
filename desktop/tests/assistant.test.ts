@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assistantResponseSchema,
+  retailAssistantResponseSchema,
   assistantDrafts,
   assistantSummary,
   emptyAssistant,
@@ -89,4 +90,31 @@ test('待办预填保留缺失时间且必须人工确认创建', () => {
   assert.equal(draft.module, 'todo');
   assert.match(assistantSummary(draft).date, /待补开始时间.*待补截止时间/);
   assert.match(assistantSummary(draft).details, /一次性任务 · 状态：未完成/);
+});
+
+test('零售入口隔离全局草稿并拒绝非零售响应', () => {
+  const global = { ...emptyAssistant(), text: '明天排班', module: 'schedule' as const };
+  const retail = { ...emptyAssistant(), text: '明天一个蛋糕', module: 'retail' as const };
+  let state = reducer(initialState(), { type: 'assistant', value: global });
+  state = reducer(state, { type: 'retailAssistant', value: retail });
+  state = reducer(state, { type: 'assistantEntry', value: 'retail' });
+  assert.deepEqual(state.assistant, global);
+  assert.deepEqual(state.retailAssistant, retail);
+  assert.equal(state.assistantEntry, 'retail');
+  const response = {
+    clarification: '',
+    items: [
+      {
+        module: 'todo',
+        source_text: '盘点',
+        warnings: [],
+        value: { title: '盘点', note: '', starts_at: null, ends_at: null, progress: 0 },
+      },
+    ],
+  };
+  assert(assistantResponseSchema.safeParse(response).success);
+  assert.equal(retailAssistantResponseSchema.safeParse(response).success, false);
+  assert(
+    retailAssistantResponseSchema.safeParse({ clarification: '请提供零售订单', items: [] }).success,
+  );
 });

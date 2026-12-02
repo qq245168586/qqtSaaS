@@ -1,3 +1,4 @@
+import { taskOrderBy } from './task-sort';
 import { retailCellSchema, cellPatch } from './retail-cell';
 import { taskRevenue } from './task-revenue';
 import { retailFilterPredicate } from './retail-filters';
@@ -130,38 +131,26 @@ async function validateRelations(
     0,
     10,
   );
-  const employee = await globalEmployeeRecord(v.assignee_employee_id, m, true);
-  if (!employeeAvailable(employee, documentDate))
-    throw new BadRequestException('该单据日期员工已离职，不可分配');
+  if (v.department_id) await globalDepartmentRecord(v.department_id, m, true);
+  if (v.assignee_employee_id) {
+    const employee = await globalEmployeeRecord(v.assignee_employee_id, m, true);
+    if (!employeeAvailable(employee, documentDate))
+      throw new BadRequestException('该单据日期员工已离职，不可分配');
+    if (v.department_id && String(employee.department_id) !== v.department_id)
+      throw new BadRequestException('执行人不属于所选业务部门');
+  }
   if (v.order_taker_employee_id) {
     const orderTaker = await globalEmployeeRecord(v.order_taker_employee_id, m, true);
     if (!employeeAvailable(orderTaker, documentDate))
       throw new BadRequestException('该单据日期接单人已离职，不可选择');
   }
-  if (
-    old?.status === 'canceled' &&
-    old.department_id === v.department_id &&
-    old.assignee_employee_id === v.assignee_employee_id
-  ) {
-    if (v.category_id && String(old.category_id) !== v.category_id)
-      await globalCategoryRecord(v.category_id, m, true);
-    return;
-  }
-  const department = await globalDepartmentRecord(v.department_id, m, true);
-  const [employeeDepartment] = await rows(
-    'SELECT * FROM departments WHERE id=? AND deleted_at IS NULL FOR UPDATE',
-    [employee.department_id],
-    m,
-  );
-  if (!employeeDepartment) throw new BadRequestException('执行人的业务部门不存在');
-  if (String(employee.department_id) !== v.department_id)
-    throw new BadRequestException('执行人不属于所选业务部门');
   if (v.category_id && String(old?.category_id) !== v.category_id)
     await globalCategoryRecord(v.category_id, m, true);
 }
 const join = `SELECT t.*,${companyColumns('t')},d.name department_name,e.name assignee_name,ot.name order_taker_name,c.name category_name FROM tasks t LEFT JOIN departments d ON d.id=t.department_id LEFT JOIN employees e ON e.id=t.assignee_employee_id LEFT JOIN employees ot ON ot.id=t.order_taker_employee_id LEFT JOIN categories c ON c.id=t.category_id`;
 export async function taskList(u: User, q: Record<string, unknown>): Promise<Row> {
   const p = pageSchema.parse(q);
+  const orderBy = taskOrderBy(q);
   const scope = companyFilter(u, 't.company_id');
   const where = [scope.sql, 't.deleted_at IS NULL'];
   const params: unknown[] = [...scope.params];
@@ -223,10 +212,11 @@ export async function taskList(u: User, q: Record<string, unknown>): Promise<Row
      FROM tasks t WHERE ${predicate}`,
     params,
   );
-  const items = await rows(
-    `${join} WHERE ${predicate} ORDER BY t.created_at DESC,t.id DESC LIMIT ? OFFSET ?`,
-    [...params, p.page_size, (p.page - 1) * p.page_size],
-  );
+  const items = await rows(`${join} WHERE ${predicate} ORDER BY ${orderBy} LIMIT ? OFFSET ?`, [
+    ...params,
+    p.page_size,
+    (p.page - 1) * p.page_size,
+  ]);
   return {
     items: await withTaskLinks(items.map(taskView), u),
     total: Number(count.total),
@@ -505,15 +495,17 @@ export class TaskController {
     @Body() body: unknown,
   ): Promise<Row> {
     manager(req.user);
-    const value = z.object({ order_taker_employee_id: id }).strict().parse(body);
+    const value = z.object({ order_taker_employee_id: id.nullable() }).strict().parse(body);
     await db.transaction(async (m) => {
       const old = await taskRecord(recordId, req.user, m, true);
-      const employee = await globalEmployeeRecord(value.order_taker_employee_id, m, true);
+      const employee = value.order_taker_employee_id
+        ? await globalEmployeeRecord(value.order_taker_employee_id, m, true)
+        : null;
       const date = String(old.expected_delivery_at || old.created_at || businessToday()).slice(
         0,
         10,
       );
-      if (!employeeAvailable(employee, date))
+      if (employee && !employeeAvailable(employee, date))
         throw new BadRequestException('该订单日期接单人已离职，不可选择');
       await update(
         'tasks',

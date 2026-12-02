@@ -35,11 +35,22 @@ test('精确十进制，逐行四舍五入再求和', () => {
   );
   assert.throws(() => amounts([{ quantity: '9999999999.99', unit_price: '9999999999.99' }]));
 });
-test('任务拒绝company_id注入和不完整分配', () => {
+test('任务允许不完整录入，仍拒绝company_id注入和无效值', () => {
   const base = { title: '蛋糕', department_id: '1', assignee_employee_id: '2' };
   assert.equal(taskSchema.safeParse(base).success, true);
   assert.equal(taskSchema.safeParse({ ...base, company_id: '2' }).success, false);
-  assert.equal(taskSchema.safeParse({ ...base, assignee_employee_id: null }).success, false);
+  assert.equal(taskSchema.safeParse({ ...base, assignee_employee_id: null }).success, true);
+  const empty = taskSchema.parse({});
+  assert.equal(empty.title, '');
+  assert.equal(empty.department_id, null);
+  assert.equal(empty.assignee_employee_id, null);
+  assert.equal(empty.order_taker_employee_id, null);
+  assert.equal(empty.expected_delivery_at, null);
+  assert.equal(empty.order_amount, undefined);
+  assert.equal(taskSchema.safeParse({ title: '', order_amount: null }).success, true);
+  assert.equal(taskSchema.safeParse({ order_amount: '-1' }).success, false);
+  assert.equal(taskSchema.safeParse({ expected_delivery_at: '2026-02-30 09:00' }).success, false);
+  assert.equal(taskSchema.safeParse({ department_id: 'invalid' }).success, false);
 });
 test('送货单5行上限、正式必填、草稿可空', () => {
   const row = { product_name: '产品', unit: '份', quantity: '1.00', unit_price: '2.00' };

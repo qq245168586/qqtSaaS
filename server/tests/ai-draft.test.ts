@@ -19,13 +19,11 @@ test('AI可选备注null或缺省归一为空字符串，保留正常备注', ()
   assert.equal(aiDraftSchema.parse(valid).note, '');
   assert.equal(aiDraftSchema.parse({ ...valid, note: '不要坚果' }).note, '不要坚果');
 });
-test('AI备注其他错误类型仍拒绝，不放宽标题详情时间', () => {
+test('AI备注其他错误类型仍拒绝，保留详情类型和日期格式校验', () => {
   for (const note of [123, true, {}, []])
     assert.equal(aiDraftSchema.safeParse({ ...valid, note }).success, false);
   assert.equal(aiDraftSchema.safeParse({ ...valid, note: 'x'.repeat(10001) }).success, false);
   for (const patch of [
-    { title: null },
-    { title: '' },
     { content: null },
     { content: 1 },
     { expected_delivery_at: '2026-09-23' },

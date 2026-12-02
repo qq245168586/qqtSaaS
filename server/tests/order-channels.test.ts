@@ -21,11 +21,11 @@ test('无历史默认微信，四个预置渠道始终保留，次数优先且�
   assert.equal(result.items[1].name, '电话');
 });
 
-test('渠道长度校验，兼容旧客户端不传字段，空白不能作为新渠道', () => {
+test('渠道允许留空，保留长度校验', () => {
   const input = { title: '订单', department_id: '1', assignee_employee_id: '1' };
   assert.equal(taskSchema.parse(input).order_channel, undefined);
   assert.equal(taskSchema.parse({ ...input, order_channel: ' 电话 ' }).order_channel, '电话');
-  assert.throws(() => taskSchema.parse({ ...input, order_channel: ' ' }));
+  assert.equal(taskSchema.parse({ ...input, order_channel: ' ' }).order_channel, '');
   assert.throws(() => taskSchema.parse({ ...input, order_channel: 'a'.repeat(51) }));
 });
 
