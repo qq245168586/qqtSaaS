@@ -99,6 +99,8 @@ test('真实控制器：事务保存、并发版本、清除恢复、历史可�
     CREATE TABLE departments(id TEXT PRIMARY KEY,name TEXT,deleted_at TEXT);
     CREATE TABLE employee_schedules(id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id TEXT,work_date TEXT,shift_kind TEXT,start_time TEXT,overtime_minutes INTEGER,timeoff_minutes INTEGER,note TEXT,version INTEGER,created_by TEXT,updated_by TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT,deleted_at TEXT, UNIQUE(employee_id,work_date));
     CREATE TABLE employee_schedule_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,schedule_id TEXT,employee_id TEXT,work_date TEXT,action TEXT,before_json TEXT,after_json TEXT,actor_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE employee_schedule_openings(id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id TEXT UNIQUE,start_month TEXT,rest_days INTEGER,balance_minutes INTEGER,note TEXT,version INTEGER,updated_by TEXT,updated_at TEXT);
+    CREATE TABLE employee_schedule_opening_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id TEXT,before_json TEXT,after_json TEXT,actor_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE tasks(id TEXT,assignee_employee_id TEXT,department_id TEXT,status TEXT,deleted_at TEXT);
     INSERT INTO employees VALUES('1','员工甲','1','','active',NULL,NULL,NULL,NULL,NULL,'2026-10'),('2','员工乙','1','','active',NULL,NULL,NULL,NULL,NULL,'2026-10');
     INSERT INTO departments VALUES('1','蛋糕部',NULL);`);
@@ -185,6 +187,39 @@ test('真实控制器：事务保存、并发版本、清除恢复、历史可�
     9,
   );
   assert.equal((await controller.list(req, { month: '2026-10' })).items instanceof Array, true);
+  const opening = {
+    start_month: '2026-10',
+    rest_days: 3,
+    balance_minutes: 240,
+    note: '历史核对',
+    version: 0,
+  };
+  await controller.saveOpening(req, '2', opening);
+  await assert.rejects(controller.saveOpening(req, '2', opening), /已被修改/);
+  await assert.rejects(
+    controller.saveOpening(req, '2', { ...opening, version: 1, start_month: '2026-11' }),
+    /不能晚于/,
+  );
+  let openingSnapshot = await controller.list(req, { month: '2026-10' });
+  assert.equal((openingSnapshot.balances as Row[])[1].balance_minutes, 240);
+  assert.equal((openingSnapshot.rest_balances as Row[])[1].unused_days, 7);
+  await controller.save(req, '2', '2026-10-05', {
+    shift_kind: 'comp_leave',
+    timeoff_minutes: 240,
+    version: 0,
+  });
+  openingSnapshot = await controller.list(req, { month: '2026-10' });
+  assert.equal((openingSnapshot.balances as Row[])[1].balance_minutes, 0);
+  assert.equal((openingSnapshot.rest_balances as Row[])[1].unused_days, 7);
+  await controller.saveOpening(req, '2', { ...opening, balance_minutes: -60, version: 1 });
+  assert.equal(
+    memory.prepare('SELECT COUNT(*) n FROM employee_schedule_opening_audit').get()?.n,
+    2,
+  );
+  assert.equal(
+    ((await controller.list(req, { month: '2026-10' })).balances as Row[])[1].balance_minutes,
+    -300,
+  );
   const departure = new EmployeeDepartureController();
   await departure.depart(req, '1', { left_on: '2026-10-06' });
   await controller.save(req, '1', '2026-10-05', { ...body, version: 4 });
@@ -208,6 +243,6 @@ test('真实控制器：事务保存、并发版本、清除恢复、历史可�
   );
   assert.equal(
     memory.prepare('SELECT COUNT(*) total FROM employee_schedule_audit').get()?.total,
-    10,
+    11,
   );
 });

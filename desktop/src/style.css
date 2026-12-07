@@ -1221,6 +1221,67 @@ h1 {
   white-space: nowrap;
 }
 
+/* Muted tones of the existing green palette; labels remain the primary cue. */
+.schedule-calendar [data-shift-kind='work'],
+.schedule-legend [data-shift-kind='work'] {
+  --shift-bg: #edf4ee;
+  --shift-border: #d3dfd5;
+  --shift-text: #2c5140;
+}
+.schedule-calendar [data-shift-kind='rest'],
+.schedule-legend [data-shift-kind='rest'] {
+  --shift-bg: #e6ece6;
+  --shift-border: #ccd7cc;
+  --shift-text: #4b6050;
+}
+.schedule-calendar [data-shift-kind='comp_leave'],
+.schedule-legend [data-shift-kind='comp_leave'] {
+  --shift-bg: #d8e6dc;
+  --shift-border: #bdcfc2;
+  --shift-text: #294f3c;
+}
+.schedule-calendar [data-shift-kind='empty'],
+.schedule-legend [data-shift-kind='empty'] {
+  --shift-bg: #f7f8f6;
+  --shift-border: #e2e6e1;
+  --shift-text: #6e7b72;
+}
+.schedule-calendar .schedule-cell.ant-btn {
+  background: var(--shift-bg);
+  border-color: var(--shift-border);
+  color: var(--shift-text);
+  box-shadow: none;
+}
+.schedule-calendar .schedule-cell.ant-btn:not(:disabled):hover,
+.schedule-calendar .schedule-cell.ant-btn:not(:disabled):active {
+  background: color-mix(in srgb, var(--shift-bg) 92%, #2c5140);
+  border-color: #8fa997;
+  color: var(--shift-text);
+}
+.schedule-calendar .schedule-cell.ant-btn:focus-visible {
+  outline: 2px solid #648571;
+  outline-offset: 2px;
+}
+.schedule-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+  color: #627568;
+  font-size: 12px;
+}
+.schedule-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.schedule-legend i {
+  width: 12px;
+  height: 12px;
+  background: var(--shift-bg);
+  border: 1px solid var(--shift-border);
+}
+
 /* Delivery statement filters: one product entry with explicit relation and logic. */
 .statement-filter-header {
   display: flex;

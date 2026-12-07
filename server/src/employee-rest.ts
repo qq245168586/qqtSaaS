@@ -5,6 +5,7 @@ export interface RestEmployee {
   id: string;
   rest_start_month: string;
   left_on: string | null;
+  initial_rest_days?: number;
 }
 export interface RestBalance {
   employee_id: string;
@@ -58,7 +59,10 @@ export function restBalances(
         actual.set(key, days);
       }
     }
-    let carry = 0;
+    let carry =
+      employee.rest_start_month <= month && employee.rest_start_month <= today.slice(0, 7)
+        ? (employee.initial_rest_days ?? 0)
+        : 0;
     const result: RestBalance = {
       employee_id: employee.id,
       start_month: employee.rest_start_month,

@@ -571,3 +571,27 @@ CREATE TABLE `todo_history` (
   `archived_at` DATETIME NOT NULL,
   UNIQUE KEY uk_todo_history_version (todo_id,source_version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `employee_schedule_openings` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `employee_id` BIGINT UNSIGNED NOT NULL,
+  `start_month` CHAR(7) NOT NULL,
+  `rest_days` INT UNSIGNED NOT NULL,
+  `balance_minutes` INT NOT NULL,
+  `note` VARCHAR(500) NOT NULL,
+  `version` INT NOT NULL,
+  `updated_by` BIGINT UNSIGNED NOT NULL,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_schedule_opening_employee` (`employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `employee_schedule_opening_audit` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `employee_id` BIGINT UNSIGNED NOT NULL,
+  `before_json` JSON NULL,
+  `after_json` JSON NOT NULL,
+  `actor_id` BIGINT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_opening_audit_employee` (`employee_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

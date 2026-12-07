@@ -1,3 +1,4 @@
+import { ScheduleOpeningEditor } from './ScheduleOpeningEditor';
 import { ScheduleEditor } from './ScheduleEditor';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Input, Select, Space, Table, Tag } from 'antd';
@@ -18,6 +19,7 @@ export function Schedules() {
     scheduleDepartment: department,
     scheduleSnapshot: data,
   } = useAppState();
+  const [openingEmployee, setOpeningEmployee] = useState<Employee | null>(null);
   const [loading, setLoading] = useState(false),
     [error, setError] = useState(''),
     [editing, setEditing] = useState<Editor | null>(null);
@@ -92,6 +94,24 @@ export function Schedules() {
         />
       )}
       <Card>
+        <div className="schedule-legend" aria-label="排班颜色说明">
+          <span>
+            <i data-shift-kind="work" />
+            上班
+          </span>
+          <span>
+            <i data-shift-kind="rest" />
+            例休
+          </span>
+          <span>
+            <i data-shift-kind="comp_leave" />
+            调休
+          </span>
+          <span>
+            <i data-shift-kind="empty" />
+            未排班
+          </span>
+        </div>
         <Table<Employee>
           className="schedule-calendar"
           rowKey="id"
@@ -109,6 +129,15 @@ export function Schedules() {
                 <>
                   <strong>{e.name}</strong>
                   <div className="secondary">{e.department_name}</div>
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ paddingInline: 0 }}
+                    disabled={!current?.openings}
+                    onClick={() => setOpeningEmployee(e)}
+                  >
+                    期初结余
+                  </Button>
                   {e.left_on && <Tag>{e.left_on} 离职</Tag>}
                 </>
               ),
@@ -127,7 +156,11 @@ export function Schedules() {
                   const r = rowFor(e.id, date),
                     row = r && !r.deleted_at ? r : undefined;
                   return (
-                    <Button className="schedule-cell" onClick={() => open(e, date)}>
+                    <Button
+                      className="schedule-cell"
+                      data-shift-kind={row?.shift_kind ?? 'empty'}
+                      onClick={() => open(e, date)}
+                    >
                       <div>
                         {row
                           ? row.shift_kind === 'work'
@@ -257,6 +290,19 @@ export function Schedules() {
           ]}
         />
       </Card>
+      {openingEmployee && current && (
+        <ScheduleOpeningEditor
+          employeeId={openingEmployee.id}
+          employeeName={openingEmployee.name}
+          initial={current.openings?.find((o) => o.employee_id === openingEmployee.id)}
+          today={current.today}
+          onCancel={() => setOpeningEmployee(null)}
+          onSaved={() => {
+            setOpeningEmployee(null);
+            void load();
+          }}
+        />
+      )}
       {editing && (
         <ScheduleEditor
           initial={{

@@ -14,6 +14,15 @@ export const scheduleRowSchema = z.object({
   end_next_day: z.boolean(),
 });
 export type ScheduleRow = z.infer<typeof scheduleRowSchema>;
+export const scheduleOpeningSchema = z.object({
+  employee_id: z.string(),
+  start_month: z.string(),
+  rest_days: z.number().int().nonnegative(),
+  balance_minutes: z.number().int(),
+  note: z.string(),
+  version: z.number().int(),
+});
+export type ScheduleOpening = z.infer<typeof scheduleOpeningSchema>;
 export const scheduleSnapshotSchema = z.object({
   today: z.string(),
   month: z.string(),
@@ -29,6 +38,7 @@ export const scheduleSnapshotSchema = z.object({
     }),
   ),
   items: z.array(scheduleRowSchema),
+  openings: z.array(scheduleOpeningSchema).optional(),
   balances: z.array(
     z.object({
       employee_id: z.string(),

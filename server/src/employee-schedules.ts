@@ -19,6 +19,8 @@ import { id } from './validation';
 import { businessDate, businessToday, employeeAvailable, standardEnd } from './employee-policy';
 import { MONTHLY_REST_DAYS, restBalances } from './employee-rest';
 
+import { openingBalanceSchema, type OpeningBalance } from './schedule-opening';
+
 export const scheduleSchema = z
   .object({
     shift_kind: z.enum(['work', 'rest', 'comp_leave']),
@@ -54,9 +56,16 @@ export function scheduleBalances(
   entries: readonly Row[],
   month: string,
   today: string,
+  openings: readonly OpeningBalance[] = [],
 ): Balance[] {
   return employeeIds.map((employeeId) => {
-    let opening = 0,
+    const initial = openings.find(
+      (o) =>
+        o.employee_id === employeeId &&
+        o.start_month <= month &&
+        o.start_month <= today.slice(0, 7),
+    );
+    let opening = initial?.balance_minutes ?? 0,
       overtime = 0,
       timeoff = 0,
       planned = 0;
@@ -65,6 +74,7 @@ export function scheduleBalances(
       const date = String(row.work_date).slice(0, 10),
         ot = Number(row.overtime_minutes),
         off = Number(row.timeoff_minutes);
+      if (initial && date < `${initial.start_month}-01`) continue;
       if (date > today) {
         if (date.startsWith(month)) planned += ot - off;
         continue;
@@ -121,6 +131,21 @@ export class EmployeeSchedulesController {
         m,
       );
       const ids = employees.map((e) => String(e.id));
+      const openingRows = ids.length
+        ? await rows(
+            `SELECT * FROM employee_schedule_openings WHERE employee_id IN (${ids.map(() => '?').join(',')})`,
+            ids,
+            m,
+          )
+        : [];
+      const openings: OpeningBalance[] = openingRows.map((o) => ({
+        employee_id: String(o.employee_id),
+        start_month: String(o.start_month),
+        rest_days: Number(o.rest_days),
+        balance_minutes: Number(o.balance_minutes),
+        note: String(o.note),
+        version: Number(o.version),
+      }));
       const next = new Date(Date.UTC(Number(q.month.slice(0, 4)), Number(q.month.slice(5, 7)), 1))
         .toISOString()
         .slice(0, 10);
@@ -143,22 +168,83 @@ export class EmployeeSchedulesController {
           department_id: String(e.department_id),
         })),
         items: entries.filter((e) => String(e.work_date).startsWith(q.month)).map(view),
-        balances: scheduleBalances(ids, entries, q.month, today),
+        openings,
+        balances: scheduleBalances(ids, entries, q.month, today, openings),
         rest_monthly_quota_days: MONTHLY_REST_DAYS,
         rest_balances: restBalances(
-          employees.map((e) => ({
-            id: String(e.id),
-            rest_start_month: z
-              .string()
-              .regex(/^20\d{2}-(0[1-9]|1[0-2])$/)
-              .parse(e.rest_start_month),
-            left_on: e.left_on ? String(e.left_on).slice(0, 10) : null,
-          })),
+          employees.map((e) => {
+            const initial = openings.find(
+              (o) =>
+                o.employee_id === String(e.id) &&
+                o.start_month <= q.month &&
+                o.start_month <= today.slice(0, 7),
+            );
+            return {
+              id: String(e.id),
+              rest_start_month: z
+                .string()
+                .regex(/^20\d{2}-(0[1-9]|1[0-2])$/)
+                .parse(initial?.start_month ?? e.rest_start_month),
+              initial_rest_days: initial?.rest_days ?? 0,
+              left_on: e.left_on ? String(e.left_on).slice(0, 10) : null,
+            };
+          }),
           entries,
           q.month,
           today,
         ),
       };
+    });
+  }
+  @Put('opening/:employeeId') async saveOpening(
+    @Req() req: AuthRequest,
+    @Param('employeeId') employeeId: string,
+    @Body() body: unknown,
+  ): Promise<OpeningBalance> {
+    manager(req.user);
+    id.parse(employeeId);
+    const v = openingBalanceSchema.parse(body);
+    if (v.start_month > businessToday().slice(0, 7))
+      throw new BadRequestException('期初起算月份不能晚于本月');
+    return db.transaction(async (m) => {
+      await globalEmployeeRecord(employeeId, m, true);
+      const [old] = await rows(
+        'SELECT * FROM employee_schedule_openings WHERE employee_id=? FOR UPDATE',
+        [employeeId],
+        m,
+      );
+      if (Number(old?.version ?? 0) !== v.version)
+        throw new ConflictException('期初结余已被修改，请关闭后重新打开');
+      const saved = { ...v, employee_id: employeeId, version: v.version + 1 };
+      if (old) {
+        await execute(
+          'UPDATE employee_schedule_openings SET start_month=?,rest_days=?,balance_minutes=?,note=?,version=?,updated_by=?,updated_at=? WHERE employee_id=?',
+          [
+            v.start_month,
+            v.rest_days,
+            v.balance_minutes,
+            v.note,
+            saved.version,
+            req.user.id,
+            now(),
+            employeeId,
+          ],
+          m,
+        );
+      } else {
+        await insert('employee_schedule_openings', { ...saved, updated_by: req.user.id }, m);
+      }
+      await insert(
+        'employee_schedule_opening_audit',
+        {
+          employee_id: employeeId,
+          before_json: old ? JSON.stringify(old) : null,
+          after_json: JSON.stringify(saved),
+          actor_id: req.user.id,
+        },
+        m,
+      );
+      return saved;
     });
   }
   @Put(':employeeId/:date') async save(
