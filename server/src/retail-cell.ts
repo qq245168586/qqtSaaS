@@ -15,6 +15,7 @@ export const retailCellSchema = z
       'expected_delivery_at',
       'assignee_employee_id',
       'order_taker_employee_id',
+      'category_id',
       'priority',
       'order_channel',
     ]),

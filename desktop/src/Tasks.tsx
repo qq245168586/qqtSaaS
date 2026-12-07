@@ -773,6 +773,7 @@ export function Tasks({
     | 'expected_delivery_at'
     | 'assignee_employee_id'
     | 'order_taker_employee_id'
+    | 'category_id'
     | 'priority'
     | 'order_channel';
   type Undo = { id: string; field: CellField; before: string | null; after: string | null };
@@ -795,6 +796,7 @@ export function Tasks({
         'expected_delivery_at',
         'assignee_employee_id',
         'order_taker_employee_id',
+        'category_id',
       ].includes(field)
         ? null
         : text;
@@ -870,6 +872,21 @@ export function Tasks({
 
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [takerUpdatingId, setTakerUpdatingId] = useState<string | null>(null);
+  const [categoryUpdatingId, setCategoryUpdatingId] = useState<string | null>(null);
+  const categoryLock = useRef(false);
+  const setCategory = async (task: Task, categoryId: string | null) => {
+    if (categoryLock.current) return;
+    categoryLock.current = true;
+    setCategoryUpdatingId(task.id);
+    try {
+      await saveCell(task, 'category_id', categoryId ?? '');
+    } catch (error) {
+      void message.error(errorText(error));
+    } finally {
+      categoryLock.current = false;
+      setCategoryUpdatingId(null);
+    }
+  };
   const [recognizingId, setRecognizingId] = useState<string | null>(null);
   const setOrderTaker = async (task: Task, employeeId: string | null) => {
     setTakerUpdatingId(task.id);
@@ -1405,6 +1422,29 @@ export function Tasks({
                         </div>
                         <div className="retail-order-fields">
                           <div className="retail-order-field">
+                            <span>分类</span>
+                            {canManage ? (
+                              <Select
+                                aria-label={`${task.title}分类`}
+                                variant="borderless"
+                                size="small"
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                placeholder="选择分类"
+                                style={{ width: 160, maxWidth: '100%' }}
+                                className={task.category_id ? undefined : 'retail-empty-select'}
+                                value={task.category_id || undefined}
+                                options={options(catalog.categories ?? [])}
+                                loading={categoryUpdatingId === task.id}
+                                disabled={categoryUpdatingId !== null}
+                                onChange={(value) => void setCategory(task, value ?? null)}
+                              />
+                            ) : (
+                              <span>{task.category_name ?? '未分类'}</span>
+                            )}
+                          </div>
+                          <div className="retail-order-field">
                             <span>商品</span>
                             {cell(
                               task,
@@ -1441,7 +1481,6 @@ export function Tasks({
                               (task.company_code === 'tri' ? '趣趣特' : '天美意')}
                           </span>
                           {!!task.customer_name && <span>客户：{task.customer_name}</span>}
-                          {!!task.category_name && <span>{task.category_name}</span>}
                         </div>
                         <TaskImages key={task.id} id={task.id} />
                         <div className="retail-order-actions">

@@ -397,6 +397,8 @@ export class TaskController {
     await db.transaction(async (m) => {
       const old = await taskRecord(recordId, req.user, m, true);
       const values = cellPatch(input, taskView(old));
+      if (input.field === 'category_id' && values.category_id)
+        await globalCategoryRecord(String(values.category_id), m, true);
       const documentDate = String(
         input.field === 'expected_delivery_at'
           ? values.expected_delivery_at || old.created_at || businessToday()

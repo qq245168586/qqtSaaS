@@ -1,3 +1,4 @@
+import { retailCategoryName } from './retail-category';
 import { businessToday, employeeAvailable } from './employee-policy';
 import { z } from 'zod';
 import { retailDetailsPrompt } from './retail-details';
@@ -48,7 +49,7 @@ export function aiSystemPrompt(
 
 字段拆分规则：product_summary 必须写原文里的实际商品名称，例如“定制生日蛋糕”“蓝莓乳酪”“伯爵蛋糕”“伯牙绝弦”，它不是业务分类，多个商品用“、”连接，禁止只写“蛋糕”这种宽泛分类。delivery_address 只写配送地址，原文没有地址则为空。content 只写商品规格、数量、口味、造型、文字和其他定制要求，不要再混入配送地址。不得遗漏客户/门店/食堂名称、每个商品名称、规格、数量、联系人、电话和备注。title 应概括已知的客户与实际商品，信息不足可以留空；其他未提供字段留空或null，不得因资料不全拒绝生成订单草稿。原文有交付日期但没有明确小时或分钟时，expected_delivery_at 使用该日 09:00；原文完全没有日期时必须返回 null，允许先创建再逐步补齐，禁止编造日期。禁止决定状态。
 
-主营与部门常识：布丁、布丁烧、焦糖布丁、蛋糕、慕斯、提拉米苏、泡芙、月饼、糕点、甜品属于趣趣特的蛋糕/甜品业务；意面、面条、鲜面、方包、吐司属于天美意。布丁类优先推荐现有蛋糕部门。食堂、门店、补货、供货或配送订单优先匹配“门店供应配送”；定制生日/婚礼/寿桃蛋糕匹配“定制蛋糕”；会议或活动点心匹配“茶歇”。
+主营与部门常识：布丁、布丁烧、焦糖布丁、蛋糕、慕斯、提拉米苏、泡芙、月饼、糕点、甜品属于趣趣特的蛋糕/甜品业务；意面、面条、鲜面、方包、吐司属于天美意。布丁类优先推荐现有蛋糕部门。食堂、门店、补货、供货或配送订单优先匹配“门店供应配送”；出现蛋糕字样（包括固定口味蛋糕）匹配“定制蛋糕”；茶歇优先，茶歇中包含蛋糕仍匹配“茶歇”；会议或活动点心匹配“茶歇”。
 
 全局部门选项：${JSON.stringify(departmentOptions)}。全局业务分类选项：${JSON.stringify(categoryOptions)}。department_name 和 category_name 只能返回全局现有名称；不得编造名称或ID，不能确定时返回 null。输出前自行检查：同一订单没有按商品拆分、所有明细未遗漏、所有字段类型正确。最多100项。`;
 }
@@ -85,13 +86,13 @@ export function matchCategoryCatalog(
 ): string | null {
   const available = items;
   const normalized = text.normalize('NFKC');
-  const wanted = /茶歇|会议点心|活动点心/u.test(normalized)
-    ? '茶歇'
-    : /定制.*蛋糕|生日蛋糕|婚礼蛋糕|寿桃蛋糕/u.test(normalized)
-      ? '定制蛋糕'
+  const wanted =
+    retailCategoryName(normalized) ??
+    (/会议点心|活动点心/u.test(normalized)
+      ? '茶歇'
       : /门店|食堂|补货|供货|供应|配送|店铺/u.test(normalized)
         ? '门店供应配送'
-        : null;
+        : null);
   if (wanted) {
     const match = available.find((item) => item.name === wanted);
     if (match) return String(match.id);
