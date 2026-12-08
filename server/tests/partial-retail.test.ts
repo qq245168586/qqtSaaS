@@ -30,6 +30,7 @@ test('空订单通过真实创建控制器，缺失人员不查外键，并可�
       return {};
     }
     if (sql.includes('company_choice_samples')) return [];
+    if (sql.includes('FROM order_channel_catalog')) return [];
     if (sql.includes('GROUP BY TRIM(order_channel)')) return [];
     if (sql.startsWith('UPDATE task_images')) return {};
     throw new Error(`Unexpected query: ${sql}`);

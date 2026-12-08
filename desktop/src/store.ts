@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Subject, scan, shareReplay, startWith } from 'rxjs';
 import type { Session, Task } from './contracts';
 import type { UnifiedTask } from './unified-tasks';
+import type { RevenuePeriod } from './revenue-period';
 import type { ScheduleSnapshot } from './schedules-model';
 import { eggProfileSchema, type EggProfile } from './bom-eggs';
 import { defaultReportFilters, type ReportFilters, type ReportSnapshot } from './delivery-report';
@@ -37,7 +38,7 @@ export interface AppState {
   unifiedRows: UnifiedTask[];
   unifiedMonth: string;
   revenueFilters: {
-    period: 'month' | 'year' | 'all' | 'custom';
+    period: RevenuePeriod;
     start: string;
     end: string;
     source: 'all' | 'retail' | 'supply';

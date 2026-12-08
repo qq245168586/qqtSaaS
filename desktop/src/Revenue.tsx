@@ -4,7 +4,7 @@ import { z } from 'zod';
 import Decimal from 'decimal.js';
 import { api, errorText } from './api';
 import { dispatch, useAppState, type AppState } from './store';
-import { monthRange } from './unified-tasks';
+import { revenueRange } from './revenue-period';
 
 const money = z.union([z.string(), z.number()]).transform((value) => new Decimal(value).toFixed(2));
 const group = z.object({
@@ -54,14 +54,7 @@ export function Revenue({
   const [revision, setRevision] = useState(0);
   const request = useRef(0);
   const today = new Date().toLocaleDateString('sv-SE');
-  const range =
-    filter.period === 'month'
-      ? monthRange(today.slice(0, 7))
-      : filter.period === 'year'
-        ? { start: `${today.slice(0, 4)}-01-01`, end: `${today.slice(0, 4)}-12-31` }
-        : filter.period === 'custom'
-          ? { start: filter.start, end: filter.end }
-          : null;
+  const range = revenueRange(filter.period, today, { start: filter.start, end: filter.end });
   const valid = !range || (!!range.start && !!range.end && range.start <= range.end);
   const query = new URLSearchParams({
     page: String(page),
@@ -123,11 +116,18 @@ export function Revenue({
           onChange={(period) => change({ period })}
           options={[
             { value: 'month', label: '本月' },
+            { value: 'last-month', label: '上月' },
+            { value: 'three-months', label: '近三个月' },
             { value: 'year', label: '今年' },
             { value: 'all', label: '全部时间' },
             { value: 'custom', label: '自定义日期' },
           ]}
         />
+        {range && filter.period !== 'custom' && (
+          <span style={{ color: '#7a8781' }}>
+            {range.start} 至 {range.end}
+          </span>
+        )}
         {filter.period === 'custom' && (
           <>
             <Input

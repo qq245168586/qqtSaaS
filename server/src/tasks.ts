@@ -3,7 +3,7 @@ import { retailCellSchema, cellPatch } from './retail-cell';
 import { taskRevenue } from './task-revenue';
 import { retailFilterPredicate } from './retail-filters';
 import { explicitRetailDetails } from './retail-details';
-import { orderChannels } from './order-channels';
+import { orderChannels, manageOrderChannels, saveOrderChannel } from './order-channels';
 import { rememberCompany, forgetCompany, inferredOwner } from './company-learning';
 import { withTaskLinks, taskDeliveryLinks } from './task-links';
 import { companyFilter, companyColumns, writeUser } from './company-scope';
@@ -234,6 +234,14 @@ export class TaskController {
   }
   @Get('order-channels') channels(@Req() req: AuthRequest) {
     return orderChannels(req.user);
+  }
+  @Get('order-channels/manage') manageChannels(@Req() req: AuthRequest) {
+    manager(req.user);
+    return manageOrderChannels(req.user);
+  }
+  @Put('order-channels/manage') saveChannel(@Req() req: AuthRequest, @Body() body: unknown) {
+    manager(req.user);
+    return saveOrderChannel(req.user, body);
   }
   @Get('stats') async stats(
     @Req() req: AuthRequest,

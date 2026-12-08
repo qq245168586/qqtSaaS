@@ -1,3 +1,4 @@
+import { OrderChannelManagement } from './OrderChannelManagement';
 import { Todos, useTodoReminders } from './Todos';
 import { useAppState } from './store';
 import { Accounts, Backup } from './Admin';
@@ -74,6 +75,7 @@ function navigationGroups(session: Session): Record<WorkspaceModule, NavigationI
         ? [
             { key: 'tasks' as const, label: '任务汇总' },
             { key: 'categories' as const, label: '业务分类' },
+            { key: 'order-channels' as const, label: '下单渠道' },
           ]
         : [{ key: 'tasks' as const, label: '任务汇总' }]),
     ],
@@ -617,6 +619,7 @@ export default function App() {
                     {page === 'summary' && manage && <Summary key={businessRevision} />}
                     {page === 'bom' && manage && <BomManagement />}
                     {page === 'costing' && manage && <CostingManagement />}
+                    {page === 'order-channels' && manage && <OrderChannelManagement />}
                     {page === 'categories' && manage && (
                       <Catalog initialKind="categories" allowedKinds={['categories']} />
                     )}

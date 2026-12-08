@@ -595,3 +595,12 @@ CREATE TABLE `employee_schedule_opening_audit` (
   PRIMARY KEY (`id`),
   KEY `idx_opening_audit_employee` (`employee_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `order_channel_catalog` (
+  `name` VARCHAR(50) NOT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `version` INT NOT NULL DEFAULT 1,
+  `updated_by` BIGINT UNSIGNED NOT NULL,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

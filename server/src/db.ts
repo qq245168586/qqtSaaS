@@ -25,6 +25,7 @@ import { Todos1794528000000 } from './migrations/todos';
 import { TodoRecurrence1794700800000 } from './migrations/todo-recurrence';
 import { PartialRetailOrders1796227200000 } from './migrations/partial-retail-orders';
 import { ScheduleOpenings1796601600000 } from './migrations/schedule-openings';
+import { ChannelCatalog1796605200000 } from './migrations/channel-catalog';
 export type Row = Record<string, unknown>;
 const writableColumns = new Map<string, Set<string>>();
 for (const match of readFileSync(join(__dirname, 'migrations/schema.sql'), 'utf8').matchAll(
@@ -76,6 +77,7 @@ export const db = new DataSource({
     TodoRecurrence1794700800000,
     PartialRetailOrders1796227200000,
     ScheduleOpenings1796601600000,
+    ChannelCatalog1796605200000,
   ],
   extra: { connectionLimit: 10 },
 });

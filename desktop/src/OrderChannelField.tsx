@@ -10,7 +10,14 @@ export function OrderChannelField({
   form: FormInstance<TaskInput>;
   existing: boolean;
 }) {
-  const [options, setOptions] = useState(['微信', '小程序', '小红书', '大众点评']);
+  const [options, setOptions] = useState([
+    '微信',
+    '支付宝',
+    '小程序',
+    '小红书',
+    '大众点评',
+    '闲鱼',
+  ]);
   const [error, setError] = useState('');
   const touched = useRef(false);
   useEffect(() => {

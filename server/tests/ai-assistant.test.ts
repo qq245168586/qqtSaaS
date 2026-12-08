@@ -104,6 +104,7 @@ test('全局解析只读；四类草稿保留缺失字段并过滤模型伪造ID
       return [
         { id: '5', name: '自定义客户', company_code: 'tmy', address: '历史地址', phone: '123' },
       ];
+    if (sql.includes('FROM order_channel_catalog')) return [];
     if (sql.includes('FROM tasks')) return [{ name: '微信', usage_count: 1, last_used_at: '' }];
     if (sql.includes('company_choice_samples')) return [];
     throw Error('Unexpected SQL: ' + sql);
